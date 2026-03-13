@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blackjack Trainer — Emerald Edition</title>
+  <style>
+    :root {
+      --emerald: #00c98b;
+      --emerald-soft: #00c98b55;
+      --emerald-strong: #00ffb3;
+      --bg-deep: #020308;
+      --text-main: #f5f5f5;
+      --text-muted: #a0a7b5;
+      --error: #ff4b6a;
+      --correct: #4bff9b;
+      --accent: #ffd86b;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #071019 0, #020308 45%, #000 100%);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    /* Animated background */
+    .orbital-layer {
+      position: fixed;
+      inset: -30%;
+      z-index: -1;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .orb {
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--emerald-soft), transparent 70%);
+      mix-blend-mode: screen;
+      animation:
+        float 22s ease-in-out infinite,
+        glowPulse 6s ease-in-out infinite;
+      filter: blur(80px);
+    }
+
+    .orb:nth-child(1) { top: 5%; left: 10%; animation-duration: 28s; }
+    .orb:nth-child(2) { top: 40%; right: 5%; animation-duration: 32s; }
+    .orb:nth-child(3) { bottom: -5%; left: 40%; animation-duration: 36s; }
+
+    @keyframes float {
+      0%   { transform: translate(0,0) scale(1); }
+      25%  { transform: translate(120px,-80px) scale(1.15); }
+      50%  { transform: translate(-100px,120px) scale(0.9); }
+      75%  { transform: translate(-160px,-40px) scale(1.1); }
+      100% { transform: translate(0,0) scale(1); }
+    }
+
+    @keyframes glowPulse {
+      0%   { filter: blur(80px) brightness(0.7); }
+      50%  { filter: blur(120px) brightness(1.4); }
+      100% { filter: blur(80px) brightness(0.7); }
+    }
+
+    .shell {
+      padding: 32px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .frame {
+      width: 100%;
+      max-width: 1100px;
+      min-height: 620px;
+      background: radial-gradient(circle at top, #07151f, #020308 55%, #000);
+      border-radius: 28px;
+      border: 1px solid rgba(0,255,179,0.18);
+      box-shadow: 0 40px 120px rgba(0,0,0,0.9), 0 0 80px rgba(0,255,179,0.18);
+      display: grid;
+      grid-template-columns: minmax(500px, 1.4fr) minmax(280px, 1fr);
+      gap: 24px;
+      padding: 26px;
+      position: relative;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    @media (max-width: 1000px) {
+      .frame {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+    }
+
+    .frame-left,
+    .frame-right {
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    .title-main {
+      font-size: 26px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-pill {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,255,179,0.4);
+      color: var(--emerald-strong);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      background: radial-gradient(circle at top, rgba(0,255,179,0.16), transparent 70%);
+    }
+
+    .title-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .login-status {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .cards-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      min-height: 170px;
+      align-items: center;
+    }
+
+    .card {
+      width: 110px;
+      height: 160px;
+      border-radius: 14px;
+      background: #f8f8f8;
+      border: 1px solid #ddd;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+      position: relative;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: center bottom;
+      animation: cardEnter 260ms ease-out;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card.red { color: #d11a2a; }
+    .card.black { color: #111; }
+
+    .card-rank,
+    .card-suit,
+    .card-corner {
+      line-height: 1;
+    }
+
+    .card:hover {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 28px 60px rgba(0,255,179,0.35);
+    }
+
+    .card-rank {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .card-suit {
+      font-size: 18px;
+    }
+
+    .card-corner {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      font-size: 18px;
+      opacity: 0.7;
+    }
+
+    @keyframes cardEnter {
+      0% {
+        transform: translateY(40px) scale(0.85) rotate(-4deg);
+        opacity: 0;
+      }
+      100% {
+        transform: translateY(0) scale(1) rotate(0deg);
+        opacity: 1;
+      }
+    }
+
+    @keyframes shakeRed {
+      0%   { transform: translateX(0); }
+      20%  { transform: translateX(-6px); }
+      40%  { transform: translateX(6px); }
+      60%  { transform: translateX(-4px); }
+      80%  { transform: translateX(4px); }
+      100% { transform: translateX(0); }
+    }
+
+    .shake-wrong {
+      animation: shakeRed 0.35s ease;
+    }
+
+    .controls-row {
+      margin-top: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .buttons-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: none;
+      padding: 10px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at top, var(--emerald-strong), var(--emerald));
+      color: #02110a;
+      box-shadow: 0 0 22px rgba(0,255,179,0.7);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        120deg,
+        rgba(255,255,255,0.4),
+        transparent 40%,
+        transparent 60%,
+        rgba(255,255,255,0.4)
+      );
+      opacity: 0;
+      transform: translateX(-40%);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    .btn:hover::before {
+      opacity: 0.7;
+      transform: translateX(40%);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(0,255,179,1);
+      filter: saturate(1.2);
+    }
+
+    .btn.secondary {
+      background: radial-gradient(circle at top, #1b2734, #05070b);
+      color: var(--text-main);
+      box-shadow: 0 0 16px rgba(0,0,0,0.9);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .btn.secondary:hover {
+      box-shadow: 0 0 24px rgba(0,0,0,1);
+    }
+
+    .decision-status {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .decision-status span {
+      font-weight: 600;
+    }
+
+    .decision-status.correct span {
+      color: var(--correct);
+    }
+
+    .decision-status.wrong span {
+      color: var(--error);
+    }
+
+    .right-panel {
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+    }
+
+    .user-tag {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .user-tag span {
+      color: var(--emerald-strong);
+    }
+
+    .stats-card {
+      border-radius: 18px;
+      padding: 14px 14px 12px 14px;
+      background: radial-gradient(circle at top, #07151f, #020308);
+      border: 1px solid rgba(0,255,179,0.25);
+      box-shadow: 0 0 26px rgba(0,255,179,0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stats-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .stat-pill {
+      border-radius: 14px;
+      padding: 8px 10px;
+      background: radial-gradient(circle at top, rgba(0,255,179,0.16), rgba(0,0,0,0.9));
+      border: 1px solid rgba(0,255,179,0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .stat-value.accent { color: var(--accent); }
+    .stat-value.good { color: var(--correct); }
+    .stat-value.bad { color: var(--error); }
+
+    .log-card {
+      border-radius: 18px;
+      padding: 12px 12px 10px 12px;
+      background: radial-gradient(circle at top, #050a10, #020308);
+      border: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+    }
+
+    .log-body {
+      margin-top: 4px;
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+      max-height: 320px;
+    }
+
+    .log-entry {
+      padding: 6px 6px;
+      border-radius: 10px;
+      margin-bottom: 4px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .log-entry.correct {
+      border-color: rgba(0,255,179,0.4);
+      background: rgba(0,255,179,0.06);
+      color: var(--correct);
+    }
+
+    .log-entry.wrong {
+      border-color: rgba(255,75,106,0.5);
+      background: rgba(255,75,106,0.08);
+      color: var(--error);
+    }
+
+    .log-entry span {
+      color: var(--text-main);
+    }
+
+    .log-meta {
+      font-size: 10px;
+      opacity: 0.7;
+      margin-top: 2px;
+    }
+
+    .log-empty {
+      font-size: 12px;
+      color: var(--text-muted);
+      opacity: 0.7;
+      margin-top: 6px;
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .hint-text strong {
+      color: var(--emerald-strong);
+      font-weight: 600;
+    }
+
+    .log-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .log-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .log-body::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+    }
+
+    /* Login modal */
+    .login-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      animation: fadeIn 0.6s ease forwards;
+    }
+
+    .login-panel {
+      width: 460px;
+      padding: 32px;
+      border-radius: 20px;
+      background: radial-gradient(circle at top, #06251a, #020b08 70%);
+      border: 1px solid rgba(0,255,179,0.35);
+      box-shadow: 0 0 40px rgba(0,255,179,0.25);
+      text-align: center;
+      animation: slideUp 0.6s ease forwards;
+    }
+
+    .login-title {
+      font-size: 28px;
+      letter-spacing: 0.08em;
+      color: var(--emerald-strong);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .login-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .login-input {
+      width: 80%;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(0,255,179,0.3);
+      background: rgba(0,0,0,0.4);
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+      text-align: center;
+    }
+
+    .login-input::placeholder {
+      color: rgba(255,255,255,0.35);
+    }
+
+    .login-btn {
+      width: 85%;
+      padding: 12px;
+      border-radius: 999px;
+      border: none;
+      background: radial-gradient(circle at top, var(--emerald-strong), var(--emerald));
+      color: #02110a;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0,255,179,0.7);
+      transition: 0.2s ease;
+    }
+
+    .login-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0,255,179,1);
+    }
+
+    .login-error {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--error);
+      min-height: 18px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(40px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    .shake-modal {
+      animation: shakeRed 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- Animated background -->
+  <div class="orbital-layer">
+    <div class="orb"></div>
+    <div class="orb"></div>
+    <div class="orb"></div>
+  </div>
+
+  <!-- Login modal -->
+  <div id="loginModal" class="login-modal">
+    <div class="login-panel">
+      <h2 class="login-title">Welcome</h2>
+      <p class="login-sub">Enter your username and 4‑digit PIN</p>
+
+      <input id="loginUser" class="login-input" placeholder="Username" maxlength="12">
+      <input id="loginPin" class="login-input" placeholder="PIN" maxlength="4" type="password">
+
+      <button id="loginSubmit" class="login-btn">Log In</button>
+
+      <p id="loginError" class="login-error"></p>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="frame">
+      <div class="frame-left">
+        <div class="header-row">
+          <div>
+            <div class="title-main">
+              Blackjack Trainer
+              <span class="title-pill">Hit / Stand</span>
+            </div>
+            <div class="title-sub">Emerald Casino Edition • Train until you stand correctly or bust.</div>
+          </div>
+          <div>
+            <div class="login-status" id="loginStatus">Not logged in</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="margin-bottom:8px;font-size:14px;">
+            <span id="handTotals">Player 0 • Dealer 0</span>
+          </div>
+
+          <div class="cards-row" id="playerCards"></div>
+          <div class="cards-row" id="dealerCards"></div>
+        </div>
+
+        <div class="controls-row">
+          <div class="buttons-group">
+            <button class="btn" id="hitBtn">Hit</button>
+            <button class="btn" id="standBtn">Stand</button>
+          </div>
+          <div class="decision-status" id="decisionStatus">
+            Make a decision: <span>Hit or Stand</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-right">
+        <div class="right-panel">
+          <div class="user-tag">
+            <div>Profile</div>
+            <div><span id="userTag">Guest</span></div>
+          </div>
+
+          <div class="stats-card">
+            <div class="stats-header">
+              <div>Session stats</div>
+              <div id="handsCountLabel">0 hands</div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-pill">
+                <div class="stat-label">Correct</div>
+                <div class="stat-value good" id="correctCount">0</div>
+              </div>
+              <div class="stat-pill">
+                <div class="stat-label">Errors</div>
+                <div class="stat-value bad" id="errorCount">0</div>
+              </div>
+              <div class="stat-pill">
+                <div class="stat-label">Accuracy</div>
+                <div class="stat-value accent" id="accuracyPercent">0%</div>
+              </div>
+            </div>
+            <div class="hint-text">
+              Keep going until you <strong>stand correctly</strong> or <strong>bust</strong>. Wrong answers shake red so you can retry.
+            </div>
+          </div>
+
+          <div class="log-card">
+            <div class="log-header">
+              <div>Decision log</div>
+              <button class="btn secondary" id="clearStatsBtn" style="padding:4px 10px;font-size:10px;">
+                Reset stats
+              </button>
+            </div>
+            <div class="log-body" id="logBody">
+              <div class="log-empty">No hands yet. Play a few and your guesses will show up here.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const suits = ["♠", "♥", "♦", "♣"];
+    const ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+
+    let deck = [];
+    let playerHand = [];
+    let dealerHand = [];
+    let handFinished = false;
+
+    let currentUser = null;
+    let currentPin = null;
+    let stats = defaultStats();
+
+    const playerCardsEl = document.getElementById("playerCards");
+    const dealerCardsEl = document.getElementById("dealerCards");
+    const handTotalsEl = document.getElementById("handTotals");
+    const decisionStatusEl = document.getElementById("decisionStatus");
+
+    const hitBtn = document.getElementById("hitBtn");
+    const standBtn = document.getElementById("standBtn");
+
+    const correctCountEl = document.getElementById("correctCount");
+    const errorCountEl = document.getElementById("errorCount");
+    const accuracyPercentEl = document.getElementById("accuracyPercent");
+    const handsCountLabelEl = document.getElementById("handsCountLabel");
+    const logBodyEl = document.getElementById("logBody");
+    const clearStatsBtn = document.getElementById("clearStatsBtn");
+    const userTag = document.getElementById("userTag");
+    const loginStatus = document.getElementById("loginStatus");
+
+    const modal = document.getElementById("loginModal");
+    const loginUser = document.getElementById("loginUser");
+    const loginPin = document.getElementById("loginPin");
+    const loginSubmit = document.getElementById("loginSubmit");
+    const loginError = document.getElementById("loginError");
+
+    function defaultStats() {
+      return { correct: 0, errors: 0, hands: 0, log: [] };
+    }
+
+    function createDeck() {
+      deck = [];
+      for (let s of suits) {
+        for (let r of ranks) {
+          deck.push({ suit: s, rank: r });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+    }
+
+    function drawCard() {
+      if (deck.length === 0) createDeck();
+      return deck.pop();
+    }
+
+    function handValue(hand) {
+      let total = 0;
+      let aces = 0;
+      for (let card of hand) {
+        if (card.rank === "A") {
+          total += 11;
+          aces++;
+        } else if (["K", "Q", "J"].includes(card.rank)) {
+          total += 10;
+        } else {
+          total += parseInt(card.rank, 10);
+        }
+      }
+      while (total > 21 && aces > 0) {
+        total -= 10;
+        aces--;
+      }
+      return total;
+    }
+
+    function renderCard(card) {
+      const div = document.createElement("div");
+      const isRed = card.suit === "♥" || card.suit === "♦";
+      div.className = "card " + (isRed ? "red" : "black");
+      div.innerHTML = `
+        <div class="card-rank">${card.rank}</div>
+        <div class="card-suit">${card.suit}</div>
+        <div class="card-corner">${card.rank}${card.suit}</div>
+      `;
+      return div;
+    }
+
+    function renderHands() {
+      playerCardsEl.innerHTML = "";
+      dealerCardsEl.innerHTML = "";
+
+      playerHand.forEach((c) => playerCardsEl.appendChild(renderCard(c)));
+      dealerHand.forEach((c) => dealerCardsEl.appendChild(renderCard(c)));
+
+      const pVal = handValue(playerHand);
+      const dVal = handValue(dealerHand);
+      handTotalsEl.textContent = `Player ${pVal} • Dealer ${dVal}`;
+    }
+
+    function bestMove(player, dealerUp) {
+      const pVal = handValue(player);
+      const dVal = handValue([dealerUp]);
+
+      const hasAce = player.some((c) => c.rank === "A");
+      const soft = hasAce && pVal <= 21;
+
+      if (soft) {
+        if (pVal <= 17) return "hit";
+        if (pVal >= 19) return "stand";
+        if (pVal === 18) {
+          if (dVal >= 9 || dVal === 2) return "hit";
+          return "stand";
+        }
+      } else {
+        if (pVal <= 11) return "hit";
+        if (pVal >= 17) return "stand";
+        if (pVal >= 13 && pVal <= 16) {
+          if (dVal >= 7) return "hit";
+          return "stand";
+        }
+        if (pVal === 12) {
+          if (dVal >= 4 && dVal <= 6) return "stand";
+          return "hit";
+        }
+      }
+      return "hit";
+    }
+
+    function updateDecisionStatus(state, playerMove, best) {
+      decisionStatusEl.classList.remove("correct", "wrong");
+      if (state === "idle") {
+        decisionStatusEl.innerHTML = `Make a decision: <span>Hit or Stand</span>`;
+        return;
+      }
+      if (state === "correct-continue") {
+        decisionStatusEl.classList.add("correct");
+        decisionStatusEl.innerHTML = `Correct: <span>${playerMove.toUpperCase()}</span> — keep playing this hand.`;
+        return;
+      }
+      if (state === "correct-stand") {
+        decisionStatusEl.classList.add("correct");
+        decisionStatusEl.innerHTML = `Correct: <span>STAND</span> — hand complete.`;
+        return;
+      }
+      if (state === "bust") {
+        decisionStatusEl.classList.add("wrong");
+        decisionStatusEl.innerHTML = `You <span>busted</span>. New hand coming up.`;
+        return;
+      }
+      if (state === "wrong") {
+        decisionStatusEl.classList.add("wrong");
+        decisionStatusEl.innerHTML = `Wrong — best move is <span>${best.toUpperCase()}</span>. Try again.`;
+      }
+    }
+
+    function logDecision(correct, playerMove, best, pVal, dVal, final) {
+      const entry = {
+        correct,
+        playerMove,
+        best,
+        playerTotal: pVal,
+        dealerUp: dVal,
+        final,
+        timestamp: new Date().toLocaleTimeString()
+      };
+      stats.log.unshift(entry);
+      if (stats.log.length > 80) stats.log.pop();
+      renderLog();
+    }
+
+    function renderLog() {
+      logBodyEl.innerHTML = "";
+      if (stats.log.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "log-empty";
+        empty.textContent = "No hands yet. Play a few and your guesses will show up here.";
+        logBodyEl.appendChild(empty);
+        return;
+      }
+      stats.log.forEach((e) => {
+        const div = document.createElement("div");
+        div.className = "log-entry " + (e.correct ? "correct" : "wrong");
+        div.innerHTML = `
+          <div>
+            <span>${e.playerMove.toUpperCase()}</span> vs best <span>${e.best.toUpperCase()}</span>
+            • Player ${e.playerTotal} / Dealer ${e.dealerUp}${e.final ? " • Final" : ""}
+          </div>
+          <div class="log-meta">${e.timestamp}</div>
+        `;
+        logBodyEl.appendChild(div);
+      });
+    }
+
+    function renderStats() {
+      const total = stats.correct + stats.errors;
+      const acc = total === 0 ? 0 : Math.round((stats.correct / total) * 100);
+      correctCountEl.textContent = stats.correct;
+      errorCountEl.textContent = stats.errors;
+      accuracyPercentEl.textContent = acc + "%";
+      handsCountLabelEl.textContent = `${total} hand${total === 1 ? "" : "s"}`;
+    }
+
+    function saveUser() {
+      if (!currentUser || !currentPin) return;
+      const key = "bj_user_" + currentUser;
+      localStorage.setItem(key, JSON.stringify({ pin: currentPin, stats }));
+    }
+
+    function loadUser(user) {
+      const key = "bj_user_" + user;
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+
+    function resetStats() {
+      stats = defaultStats();
+      renderStats();
+      renderLog();
+      saveUser();
+    }
+
+    function newHand() {
+      handFinished = false;
+      if (deck.length < 15) createDeck();
+      playerHand = [drawCard(), drawCard()];
+      dealerHand = [drawCard()];
+      renderHands();
+      updateDecisionStatus("idle");
+    }
+
+    function shakePlayerCards() {
+      playerCardsEl.classList.remove("shake-wrong");
+      void playerCardsEl.offsetWidth;
+      playerCardsEl.classList.add("shake-wrong");
+      setTimeout(() => {
+        playerCardsEl.classList.remove("shake-wrong");
+      }, 350);
+    }
+
+    function updateStats(correct) {
+      if (correct === null) return;
+      if (correct) stats.correct++;
+      else stats.errors++;
+      stats.hands = stats.correct + stats.errors;
+      renderStats();
+      saveUser();
+    }
+
+    function handleDecision(move) {
+      if (handFinished) return;
+
+      const best = bestMove(playerHand, dealerHand[0]);
+      const pValBefore = handValue(playerHand);
+      const dVal = handValue(dealerHand);
+
+      if (move !== best) {
+        updateStats(false);
+        logDecision(false, move, best, pValBefore, dVal, false);
+        updateDecisionStatus("wrong", move, best);
+        shakePlayerCards();
+        return;
+      }
+
+      if (move === "hit") {
+        playerHand.push(drawCard());
+        renderHands();
+        const pValAfter = handValue(playerHand);
+
+        updateStats(true);
+        logDecision(true, move, best, pValAfter, dVal, false);
+
+        if (pValAfter > 21) {
+          handFinished = true;
+          updateDecisionStatus("bust");
+          setTimeout(() => {
+            newHand();
+          }, 1200);
+        } else {
+          updateDecisionStatus("correct-continue", move, best);
+        }
+        return;
+      }
+
+      if (move === "stand") {
+        handFinished = true;
+        updateStats(true);
+        logDecision(true, move, best, pValBefore, dVal, true);
+        updateDecisionStatus("correct-stand", move, best);
+        setTimeout(() => {
+          newHand();
+        }, 1200);
+      }
+    }
+
+    hitBtn.addEventListener("click", () => handleDecision("hit"));
+    standBtn.addEventListener("click", () => handleDecision("stand"));
+
+    clearStatsBtn.addEventListener("click", () => {
+      if (confirm("Reset stats for this user?")) {
+        resetStats();
+      }
+    });
+
+    loginSubmit.addEventListener("click", () => {
+      const user = loginUser.value.trim();
+      const pin = loginPin.value.trim();
+
+      if (!user || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
+        loginError.textContent = "Enter a username and a 4‑digit PIN.";
+        modal.classList.add("shake-modal");
+        setTimeout(() => modal.classList.remove("shake-modal"), 350);
+        return;
+      }
+
+      const saved = loadUser(user);
+
+      if (!saved) {
+        currentUser = user;
+        currentPin = pin;
+        stats = defaultStats();
+        saveUser();
+        loginStatus.textContent = "Account created. Logged in as " + user;
+      } else {
+        if (saved.pin !== pin) {
+          loginError.textContent = "Incorrect PIN.";
+          modal.classList.add("shake-modal");
+          setTimeout(() => modal.classList.remove("shake-modal"), 350);
+          return;
+        }
+        currentUser = user;
+        currentPin = saved.pin;
+        stats = saved.stats || defaultStats();
+        loginStatus.textContent = "Logged in as " + user;
+      }
+
+      userTag.textContent = user;
+      renderStats();
+      renderLog();
+
+      modal.style.opacity = "0";
+      setTimeout(() => modal.remove(), 400);
+    });
+
+    loginPin.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loginSubmit.click();
+    });
+
+    createDeck();
+    renderStats();
+    renderLog();
+    newHand();
+  </script>
+</body>
+</html>
